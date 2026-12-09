@@ -1,0 +1,259 @@
+#+title: unidraw
+
+Convert [[https://www.drawio.com/][draw.io]] diagrams into plain text drawn with Unicode box-drawing
+characters, for READMEs, code comments, terminals and anywhere else an image won't go.
+
+The examples below show each diagram as draw.io renders it, followed by unidraw's output. The
+PNGs live in =docs/images/= and were exported with the draw.io desktop CLI (see
+[[*Regenerating the images][Regenerating the images]]).
+
+[[file:docs/images/flowchart.png]]
+
+#+begin_example
+╭─────────╮      ┌─────────┐
+│         │      │ Do the  │
+│  Start  ├─────▶┼┄┄work   │
+│         │      │    ┆    │
+╰─────────╯      └────┼────┘
+                      │
+                      │
+                     ok
+                      ▼
+                 ┏━━━━┻━━━━┓
+                 ┃         ┃
+                 ┃  Done   ┃
+                 ┃         ┃
+                 ┗━━━━━━━━━┛
+#+end_example
+
+* Install
+
+#+begin_src shell
+cargo install --path .
+# or just build it
+cargo build --release   # → target/release/unidraw
+#+end_src
+
+* Usage
+
+#+begin_src shell
+unidraw DIAGRAM.drawio [-p N | -n NAME] [-o OUT.txt] [--col-width PX] [--row-height PX] [--fixed] [--all-layers]
+#+end_src
+
+| Option                | Meaning                                                                |
+|-----------------------+------------------------------------------------------------------------|
+| =-p=, =--page N=      | Page number to render, starting at 1 (default 1)                       |
+| =-n=, =--page-name N= | Page to render, by its name                                            |
+| =-o=, =--output FILE= | Write to a file instead of stdout                                      |
+| =--col-width PX=      | Pixels per character column (default 7)                                |
+| =--row-height PX=     | Pixels per character row (default 14)                                  |
+| =--fixed=             | Divide pixels by the scale exactly, instead of using the adaptive grid |
+| =--all-layers=        | Also draw layers that are hidden in the file                           |
+
+Both compressed and uncompressed =.drawio= files work, as do bare =<mxGraphModel>= files.
+
+* Examples
+
+** Containers, labels and edges
+
+A swimlane holding two shapes, a dashed box, a labelled two-way edge and some free text:
+
+#+begin_src shell
+unidraw tests/fixtures/flowchart.drawio -p 2
+#+end_src
+
+[[file:docs/images/containers.png]]
+
+#+begin_example
+┌───────── Backend ─────────┐
+│                           │
+│                           │
+│  ╭─────────╮              │      ┌┄┄┄┄┄┄┄┄┄┐
+│  │   API   │              │      ┆         ┆
+│  │ server  │◀─────── HTTP ┼─────▶┆ Web UI  ┆
+│  │         │              │      ┆         ┆
+│  ╰────┬────╯              │      └┄┄┄┄┄┄┄┄┄┘
+│       │                   │
+│       │                   │
+│       │       ┌────────┐  │
+│       │       │        │  │
+│       └──────▶│Database│  │
+│               │        │  │      free text
+│               └────────┘  │
+└───────────────────────────┘
+#+end_example
+
+** Shapes
+
+Ellipses get rounded corners, diamonds a slanted outline, images a placeholder (with their
+label underneath when it sits outside), and =shape=link= connectors are drawn as double lines.
+Math (on pages with math typesetting enabled) becomes Unicode, and hidden HTML is dropped:
+
+#+begin_src shell
+unidraw tests/fixtures/shapes.drawio
+#+end_src
+
+[[file:docs/images/shapes.png]]
+
+(The fixture embeds a placeholder rather than a real image, which draw.io shows as a broken
+image.)
+
+#+begin_example
+                   ╱───╲          ┌───────┐
+ ╭─────╮          ╱     ╲         │       │
+╱       ╲        ╱       ╲        │[image]│
+│ Start ├──────▶<   OK?   >─ yes ▶│       │
+╲       ╱        ╲       ╱        └───────┘
+ ╰─────╯          ╲     ╱           logo
+                   ╲   ╱
+                    ╲┬╱
+                     │
+                     │ no
+                     │
+                     ▼
+                ┌─────────┐
+                │  N × 2  │
+                │         │
+                └─────────┘
+
+
+═══════════════════════════════════════════
+#+end_example
+
+** Edge labels
+
+Labels follow draw.io's position along the edge and its offset, and move aside when they would
+cover a box, text or an arrowhead:
+
+#+begin_src shell
+unidraw tests/fixtures/cases/edge-label-offset.drawio
+#+end_src
+
+[[file:docs/images/edge-label-offset.png]]
+
+#+begin_example
+┌─────────┐           ┌─────────┐
+│         │ above     │         │
+│    A    ├──────────▶│    B    │
+│         │     below │         │
+└─────────┘           └─────────┘
+#+end_example
+
+** Curly braces
+
+Braces point their tip the way draw.io draws them, including flipped and rotated ones:
+
+#+begin_src shell
+unidraw tests/fixtures/cases/shape-braces.drawio
+#+end_src
+
+[[file:docs/images/shape-braces.png]]
+
+#+begin_example
+ ╭       ╮
+ │       │
+ │       │            │
+ │       │      ╭─────┴──────╮
+─┤       ├─
+ │       │
+ │       │
+ │       │
+ │       │
+ ╰       ╯      ╰─────┬──────╯
+                      │
+#+end_example
+
+** Adaptive versus fixed grid
+
+Three lines drawn 10px apart. The default adaptive grid gives each its own row; a fixed grid
+with 40px rows rounds them onto one:
+
+#+begin_src shell
+unidraw tests/fixtures/cases/grid-close-lines.drawio
+unidraw tests/fixtures/cases/grid-close-lines.drawio --fixed --row-height 40
+#+end_src
+
+[[file:docs/images/grid-close-lines.png]]
+
+#+begin_example
+─────────────
+─────────────
+─────────────
+#+end_example
+
+#+begin_example
+─────────────────────
+#+end_example
+
+** Regenerating the images
+
+With the [[https://github.com/jgraph/drawio-desktop][draw.io desktop]] app installed (=--page-index=
+counts from 1):
+
+#+begin_src shell
+png() { drawio --export --format png --border 10 --page-index "$3" --output "docs/images/$1.png" "$2"; }
+png flowchart         tests/fixtures/flowchart.drawio 1
+png containers        tests/fixtures/flowchart.drawio 2
+png shapes            tests/fixtures/shapes.drawio 1
+png edge-label-offset tests/fixtures/cases/edge-label-offset.drawio 1
+png shape-braces      tests/fixtures/cases/shape-braces.drawio 1
+png grid-close-lines  tests/fixtures/cases/grid-close-lines.drawio 1
+#+end_src
+
+* How it works
+
+- *Adaptive grid.* Every coordinate that matters (shape edges, free-text anchors, edge
+  waypoints, loose ends and fixed connection points) gets its own row or column, spaced in
+  proportion to the pixel distance, with long empty gaps compressed. Shapes get room for their
+  labels, edges between shapes get room for a line, an arrowhead and their label, and
+  containers keep their top or bottom label clear of their contents. =--fixed= switches this
+  off and simply divides pixels by =--col-width= / =--row-height=.
+- *Routing.* Edges are drawn with right-angle turns, through any waypoints, honouring fixed
+  connection points (snapped onto the shape's border when they lie inside it). Between shapes
+  that are apart both ways, edges take draw.io's own route: out of the side facing the target,
+  across, and into the target's top or bottom, overlapping other edges where draw.io's do.
+  Otherwise edges sharing a spot on a box spread out along its side, and the middle run of a
+  Z-shaped route avoids lines already drawn.
+- *Layers.* Cells are painted in draw.io's order. Filled shapes hide what was drawn before them,
+  while =fillColor=none= and semi-transparent shapes let it show through, and hidden layers are
+  skipped unless =--all-layers= is given.
+- *Shapes.* Boxes (=rounded=, =dashed=, heavy =strokeWidth=), ellipses and circles, diamonds
+  and hexagons, triangles, trapezoids, parallelograms, process boxes, cylinders, step and
+  off-page connectors, swimlanes, groups, images, curly braces, tables and partial rectangles
+  (only their enabled sides), free text, and shapes smaller than a character (drawn as =●=,
+  =◆= or =■=). Slanted shapes follow draw.io's =direction=, and shapes rotated by ±90° are
+  drawn turned. Only standard box-drawing characters are used, so output lines up in any
+  monospace font.
+- *Text.* HTML labels are converted to plain text, word-wrapped like draw.io, aligned
+  (=align=, =verticalAlign=, =labelPosition=, =verticalLabelPosition=), and free text moves
+  aside rather than overwrite other text or a box border.
+
+* Limitations
+
+- Diagonal lines become right angles, and shapes rotated by angles other than multiples of 90°
+  are drawn upright.
+- Other stencil shapes (electrical symbols, logic gates, tape and so on) are drawn as
+  rectangles, and slants always step one column per row, so steep or shallow slopes are
+  approximated.
+- Text can't shrink, so diagrams with very small fonts or very dense layouts can still overlap;
+  a finer =--col-width= / =--row-height= helps.
+- Every character is assumed to be one column wide, so wide (CJK) characters misalign.
+
+* Development
+
+#+begin_src shell
+cargo test
+#+end_src
+
+- Unit tests live beside the code in =src/=.
+- =tests/cases.rs= renders every =tests/fixtures/cases/*.drawio= (one feature each) and
+  compares it with the =.txt= next to it. After an intended change in output, regenerate them
+  and review the diff:
+
+  #+begin_src shell
+  UPDATE_SNAPSHOTS=1 cargo test --test cases
+  #+end_src
+
+- =tests/convert.rs= holds more snapshot tests in both grid modes, =tests/cli.rs= runs the
+  program itself, and =tests/examples.rs= renders every page of the =.drawio= files in the
+  repository root in both modes.

@@ -1,0 +1,3 @@
+                       ┌─────┐
+a long small-font label│ Box │
+                       └─────┘
