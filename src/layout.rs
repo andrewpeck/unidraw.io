@@ -1760,7 +1760,8 @@ fn spread_port(cell: (i32, i32), dir: Option<Dir>, end: End, lanes: &Lanes) -> (
 
 /// An end one row (or column) off the port it heads straight into is moved in line with it,
 /// so rounding doesn't add a one-cell jog: a loose end freely, a shape's port only along its
-/// side (never a diamond's point).
+/// side. Fixed connection points and diamond points never move; the other end lines up with
+/// them instead.
 fn line_up(cell: (i32, i32), end: End, port_cell: (i32, i32), port_dir: Option<Dir>) -> (i32, i32) {
     let on_side = |rect: Rect, horizontal: bool| match horizontal {
         true => {
@@ -1773,12 +1774,12 @@ fn line_up(cell: (i32, i32), end: End, port_cell: (i32, i32), port_dir: Option<D
         }
     };
     match (end, port_dir) {
-        (End::Shape(rect, _, false), Some(dir))
+        (End::Shape(rect, None, false), Some(dir))
             if dir.horizontal() && (cell.1 - port_cell.1).abs() == 1 && on_side(rect, true) =>
         {
             (cell.0, port_cell.1)
         }
-        (End::Shape(rect, _, false), Some(dir))
+        (End::Shape(rect, None, false), Some(dir))
             if !dir.horizontal() && (cell.0 - port_cell.0).abs() == 1 && on_side(rect, false) =>
         {
             (port_cell.0, cell.1)
@@ -2520,6 +2521,11 @@ mod tests {
         // A diamond's point never moves.
         let diamond = End::Shape(rect(0, 0, 2, 6), None, true);
         assert_eq!(line_up((2, 3), diamond, (8, 4), Some(Dir::West)), (2, 3));
+        // Nor does a fixed connection point: the other end comes to it instead.
+        let fixed = End::Shape(rect(0, 0, 2, 6), Some((1.0, 0.75)), false);
+        assert_eq!(line_up((2, 5), fixed, (8, 4), Some(Dir::West)), (2, 5));
+        let target = End::Shape(rect(8, 0, 12, 6), None, false);
+        assert_eq!(line_up((8, 4), target, (2, 5), Some(Dir::East)), (8, 5));
     }
 
     #[test]
